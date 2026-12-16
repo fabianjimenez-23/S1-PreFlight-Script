@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SentinelOne Audit-to-Protect Pre-Flight Dashboard (v3.8)</title>
+<style>
+    :root {
+        --bg: #0f111a;
+        --panel: #181b28;
+        --panel-alt: #1f2335;
+        --border: #2c324c;
+        --text: #e6e9f4;
+        --muted: #9aa3bf;
+        --purple: #7c3aed;
+        --purple-light: #a78bfa;
+        --teal: #0d9488;
+        --teal-light: #14b8a6;
+        --high: #ef4444;
+        --high-bg: rgba(239, 68, 68, 0.14);
+        --med: #f59e0b;
+        --med-bg: rgba(245, 158, 11, 0.14);
+        --low: #10b981;
+        --low-bg: rgba(16, 185, 129, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+        padding: 24px;
+    }
+    .container { max-width: 1420px; margin: 0 auto; }
+    header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-left: 5px solid var(--purple);
+        border-radius: 10px;
+        padding: 18px 24px;
+        margin-bottom: 20px;
+    }
+    .brand h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.3px; }
+    .brand p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn {
+        background: var(--panel-alt);
+        color: var(--text);
+        border: 1px solid var(--border);
+        padding: 9px 15px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s;
+    }
+    .btn:hover { border-color: var(--purple-light); background: #262b42; }
+    .btn-primary { background: var(--purple); border-color: var(--purple); color: #fff; }
+    .btn-primary:hover { background: #6d28d9; }
+    .btn-excl { background: var(--teal); border-color: var(--teal-light); color: #fff; }
+    .btn-excl:hover { background: #0f766e; }
+    .chip {
+        background: #141724;
+        color: var(--muted);
+        border: 1px solid var(--border);
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        cursor: pointer;
+        transition: all 0.15s;
+    }
+    .chip:hover { color: var(--text); border-color: var(--purple-light); background: #23283d; }
+    .dropzone {
+        border: 2px dashed var(--border);
+        border-radius: 10px;
+        padding: 28px;
+        text-align: center;
+        background: rgba(24, 27, 40, 0.6);
+        margin-bottom: 24px;
+        cursor: pointer;
+        transition: border-color 0.2s, background 0.2s;
+    }
+    .dropzone.dragover { border-color: var(--purple-light); background: rgba(124, 58, 237, 0.1); }
+    .dropzone h2 { font-size: 16px; margin-bottom: 6px; }
+    .dropzone p { font-size: 13px; color: var(--muted); }
+    #guidanceSection { display: none; margin-bottom: 24px; }
+    #exclusionsSection { display: none; margin-bottom: 24px; }
+    #fleetSection { display: none; margin-bottom: 28px; }
+    #dashboard { display: none; }
+    .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+    .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+    .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 18px 20px;
+    }
+    .card h3 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.7px;
+        color: var(--muted);
+        margin-bottom: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .kpi-val { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
+    .kpi-sub { font-size: 12.5px; color: var(--muted); }
+    .badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+    }
+    .badge-HIGH { background: var(--high-bg); color: var(--high); border: 1px solid var(--high); }
+    .badge-MEDIUM { background: var(--med-bg); color: var(--med); border: 1px solid var(--med); }
+    .badge-LOW { background: var(--low-bg); color: var(--low); border: 1px solid var(--low); }
+    .finding-item {
+        background: var(--panel-alt);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 10px;
+    }
+    .finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
+    .finding-detail {
+        margin-top: 6px;
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 12.5px;
+        color: var(--muted);
+        word-break: break-all;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+        text-align: left;
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    tr.clickable-row { cursor: pointer; transition: background 0.15s; }
+    tr.clickable-row:hover td { background: rgba(124, 58, 237, 0.12); }
+    tr.active-row td { background: rgba(124, 58, 237, 0.22); border-top: 1px solid var(--purple-light); border-bottom: 1px solid var(--purple-light); }
+    .mono { font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+    .pill-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .pill {
+        background: var(--panel-alt);
+        border: 1px solid var(--border);
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-family: Consolas, monospace;
+        font-size: 12px;
+    }
+    .kv-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 7px 0;
+        border-bottom: 1px solid rgba(44,50,76,0.5);
+        font-size: 13.5px;
+    }
+    .kv-row span:first-child { color: var(--muted); }
+    .kv-row span:last-child { font-weight: 600; }
+    .bar-wrap {
+        width: 100%;
+        background: #101320;
+        height: 8px;
+        border-radius: 4px;
+        overflow: hidden;
+        margin-top: 4px;
+    }
+    .bar-fill { height: 100%; background: var(--purple-light); }
+    .filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+    .search-input {
+        background: var(--panel-alt);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 7px 12px;
+        border-radius: 6px;
+        font-size: 13px;
+        min-width: 240px;
+    }
+    .scope-builder {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        background: var(--panel-alt);
+        border: 1px solid var(--border);
+        padding: 12px 16px;
+        border-radius: 8px;
+        margin-bottom: 16px;
+        font-size: 13px;
+    }
+    .scope-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+    }
+    .query-pre {
+        background: #0b0d14;
+        padding: 10px;
+        border-radius: 6px;
+        overflow-x: auto;
+        color: #a78bfa;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+</style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div class="brand">
+            <h1>SentinelOne Audit-to-Protect Pre-Flight Dashboard (v3.8)</h1>
+            <p>Supports: Local <code>.JSON</code> Reports &bull; Event Search &amp; RemoteOps <code>.CSV</code>s &bull; Console <code>Exclusions_*.json</code> Cross-Check</p>
+        </div>
+        <div class="toolbar">
+            <input type="file" id="fileInput" accept=".json,.csv" style="display:none">
+            <input type="file" id="exclInput" accept=".json" style="display:none">
+            <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">Open Report / Telemetry (.CSV or .JSON)...</button>
+            <button class="btn btn-excl" onclick="document.getElementById('exclInput').click()">Load Console Exclusions (.JSON)...</button>
+            <button class="btn" style="border-color:var(--purple-light);" onclick="toggleGuidancePanel()">📖 Query Cookbook &amp; Guidance</button>
+        </div>
+    </header>
+
+    <div id="dropzone" class="dropzone" onclick="document.getElementById('fileInput').click()">
+        <h2>Drop your Event Search <code>.CSV</code>, RemoteOps <code>.CSV</code>, <code>S1_PreFlight_Dashboard_&lt;HOST&gt;.json</code>, or <code>Exclusions_*.json</code> here</h2>
+        <p>Load a Telemetry CSV / Pre-Flight Report AND a Console Exclusions JSON in any order to cross-check active exclusion hits against live workload telemetry.</p>
+    </div>
+
+    <!-- Collapsible Query Cookbook & Operational Guidance Drawer -->
+    <div id="guidanceSection">
+        <div class="card" style="border-left: 5px solid var(--teal-light);">
+            <div class="filter-bar">
+                <h3>📖 Custom Event Search Query Builder &amp; Exclusion Decision Matrix</h3>
+                <button class="btn" onclick="toggleGuidancePanel()">Close Guide &times;</button>
+            </div>
+            <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+                Customize your target <strong>Hostname Prefix</strong> and <strong>Application Keywords</strong> below. All 4 PowerQueries update automatically—click <strong>Copy Query</strong>, run in <strong>Singularity Event Search</strong> (24h–48h), export to <strong>.CSV</strong>, and drop it onto this page.
+            </p>
+
+            <!-- Dynamic Scope & Application Filter Builder -->
+            <div class="scope-builder">
+                <div class="scope-row">
+                    <span><strong>1. Host Filter:</strong></span>
+                    <label style="color:var(--muted);">Hostname Prefix / Pattern:</label>
+                    <input type="text" id="cbHostPrefix" class="search-input" style="min-width:210px;" placeholder="e.g., SRV, VDI, SQL (or leave blank)" oninput="updateCookbookQueries()">
+                    <label style="color:var(--muted);">Min Events Threshold:</label>
+                    <input type="number" id="cbMinCount" class="search-input" style="min-width:85px; width:95px;" value="50" oninput="updateCookbookQueries()">
+                </div>
+                <div class="scope-row">
+                    <span><strong>2. App Filter:</strong></span>
+                    <label style="color:var(--muted);">App / Process Keywords (comma-separated):</label>
+                    <input type="text" id="cbAppKeywords" class="search-input" style="flex:1; min-width:320px;" placeholder="e.g., sqlservr, java, mongod, epic, horizon, tanium (or leave blank)" oninput="updateCookbookQueries()">
+                </div>
+                <div class="scope-row" style="gap:8px;">
+                    <span style="font-size:12px; color:var(--muted);">Quick App Presets:</span>
+                    <button class="chip" onclick="setAppPreset('sqlservr, oracle, mysqld, postgres, mongod, redis, java, tomcat, w3wp')">Databases &amp; App Servers</button>
+                    <button class="chip" onclick="setAppPreset('vmware, horizon, omnissa, citrix, fslogix, svservice, flexengine, wmiprvse, imprivata, ssoman, isx, twosense, epic, hyperdrive, hyperspace, electron')">VDI / Clinical / SSO</button>
+                    <button class="chip" onclick="setAppPreset('splunk, tanium, bigfix, besclient, rubrik, veeam, commvault, cyberark, ccmexec, solarwinds, datadog, dynatrace')">Backup / Monitoring / Mgmt</button>
+                    <button class="chip" onclick="setAppPreset('')">Clear App Filter (Open Discovery)</button>
+                </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom:18px;">
+                <div class="finding-item">
+                    <div class="finding-head" style="justify-content:space-between;">
+                        <span>1. Open Process Spawner Discovery (All Apps)</span>
+                        <button class="btn" style="padding:4px 10px; font-size:11.5px;" onclick="copyQueryText('q1', this)">Copy Query</button>
+                    </div>
+                    <p style="font-size:12px; color:var(--muted); margin:4px 0 8px 0;">Discovers any high-frequency parent-to-child process loop across hosts without requiring application names upfront.</p>
+                    <pre id="q1" class="mono query-pre"></pre>
+                </div>
+
+                <div class="finding-item">
+                    <div class="finding-head" style="justify-content:space-between;">
+                        <span>2. High File I/O Churn Discovery (Un-Excluded Apps Only)</span>
+                        <button class="btn" style="padding:4px 10px; font-size:11.5px;" onclick="copyQueryText('q2', this)">Copy Query</button>
+                    </div>
+                    <p style="font-size:12px; color:var(--muted); margin:4px 0 8px 0;">Finds heavy file/lock/journal writers. Uses <code>src.process.name != null</code> to hide processes already covered by Performance exclusions.</p>
+                    <pre id="q2" class="mono query-pre"></pre>
+                </div>
+
+                <div class="finding-item" style="border-color:var(--purple-light);">
+                    <div class="finding-head" style="justify-content:space-between;">
+                        <span>3. Targeted Application Process Spawner Check (Uses App Filter Above)</span>
+                        <button class="btn" style="padding:4px 10px; font-size:11.5px;" onclick="copyQueryText('q3', this)">Copy Query</button>
+                    </div>
+                    <p style="font-size:12px; color:var(--muted); margin:4px 0 8px 0;">Searches parent process name, child process name, and full image path for your custom <strong>App / Process Keywords</strong> above.</p>
+                    <pre id="q3" class="mono query-pre"></pre>
+                </div>
+
+                <div class="finding-item">
+                    <div class="finding-head" style="justify-content:space-between;">
+                        <span>4. Targeted Application File I/O Check (Uses App Filter Above)</span>
+                        <button class="btn" style="padding:4px 10px; font-size:11.5px;" onclick="copyQueryText('q4', this)">Copy Query</button>
+                    </div>
+                    <p style="font-size:12px; color:var(--muted); margin:4px 0 8px 0;">Searches file events where either the source process or target file path matches your custom <strong>App / Process Keywords</strong> above.</p>
+                    <pre id="q4" class="mono query-pre"></pre>
+                </div>
+            </div>
+
+            <h3 style="margin-top:8px; margin-bottom:10px;">🧭 3-Tier Exclusion Decision Matrix &amp; Best-Practice Guardrails</h3>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Finding Pattern</th>
+                            <th>What Drives S1 Overhead</th>
+                            <th>Recommended Action</th>
+                            <th>Guardrail (What NOT to Do)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Tier 3: CLI Spawner Loop</strong><br><span class="mono" style="color:var(--muted);">java.exe / svc &rarr; powershell.exe / cmd.exe</span></td>
+                            <td>Application or scheduled script spawns <code>System32</code> shells in a tight polling loop (&ge;6/min).</td>
+                            <td>Refactor script polling interval, or exclude only the specific script / log output folder.</td>
+                            <td>🛑 Do <strong>NOT</strong> put <code>Include Children = TRUE</code> on general runtimes to blind <code>powershell.exe</code> / <code>cmd.exe</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Tier 2: Vendor Helper Spawns</strong><br><span class="mono" style="color:var(--muted);">Electron apps, VDI agents, SSO/MFA helpers</span></td>
+                            <td>Signed vendor application spawns its own helper <code>.exe</code> binaries inside <code>Program Files</code>.</td>
+                            <td><strong>Performance (<code>disable_all_monitors_deep</code>)</strong> on the vendor subfolder with <code>Include Children = TRUE</code>.</td>
+                            <td>⚠️ Do not use <code>Interoperability</code> alone if the helpers spawn thousands of times (Interop still hashes/scans every process start).</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Tier 2: High File I/O Churn</strong><br><span class="mono" style="color:var(--muted);">ProgramData, AppData cache, *.lck, *.dat</span></td>
+                            <td>Thousands of small file writes/locks per minute hit the kernel minifilter (<code>SentinelMonitor.sys</code>).</td>
+                            <td><strong>Performance (<code>disable_all_monitors</code>)</strong> on the specific cache/data subfolder (<code>Include Children = FALSE</code>).</td>
+                            <td>🛑 Never exclude root directories like <code>C:\ProgramData\</code>, <code>C:\Users\</code>, or <code>C:\Windows\Temp\</code> entirely.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Tier 1: Co-Loaded 3rd-Party DLLs</strong><br><span class="mono" style="color:var(--muted);">3rd-party hook DLLs in svchost / WmiPrvSE</span></td>
+                            <td>Multiple hooking DLLs inject into the same host process alongside S1 <code>InProcessClient64.dll</code>.</td>
+                            <td><strong>Interoperability (<code>disable_in_process_monitor</code>)</strong> on the host <code>.exe</code> (<code>Include Children = FALSE</code> on workstations).</td>
+                            <td>🛑 Never create a File exclusion pointing to a <code>.dll</code> file (S1 rules only evaluate <code>.exe</code> process images or folders).</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Post-Exclusion Verification</strong><br><span class="mono" style="color:var(--muted);">hitCount30d &amp; src.process.name = null</span></td>
+                            <td>How to prove a new exclusion is matching and reducing agent workload.</td>
+                            <td>Load <code>Exclusions_*.json</code> to verify <code>hitCount30d &gt; 0</code>, and confirm File I/O events drop by 80&ndash;100%.</td>
+                            <td>💡 S1 evaluates process exclusions at <strong>process start</strong>; always restart long-running services or reboot VDI clones after adding rules!</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Console Exclusions Audit Section -->
+    <div id="exclusionsSection">
+        <div class="card">
+            <div class="filter-bar">
+                <div>
+                    <h3 id="exclHeaderTitle" style="margin-bottom:4px;">Console Exclusions Audit</h3>
+                    <p id="exclSubTitle" style="font-size:12.5px; color:var(--muted);">Sorted by SentinelOne Agent 30-Day Hit Count (<code>hitCount30d</code>). Matching findings below are badged in green.</p>
+                </div>
+                <input type="text" id="exclFilterInput" class="search-input" placeholder="Filter exclusions by name, path, or scope..." oninput="filterExclTable()">
+            </div>
+            <div style="overflow-x:auto; max-height: 340px; overflow-y:auto;">
+                <table id="exclTable">
+                    <thead>
+                        <tr>
+                            <th>Rule Name</th>
+                            <th>30d Agent Hits</th>
+                            <th>Condition / Path</th>
+                            <th>Type</th>
+                            <th>Mode</th>
+                            <th>Include Children</th>
+                            <th>Scope</th>
+                            <th>Last Updated (UTC)</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Multi-Host Fleet Gatekeeper Section -->
+    <div id="fleetSection">
+        <div class="grid-4">
+            <div class="card">
+                <h3>Total Hosts / Rows in Batch</h3>
+                <div class="kpi-val" id="fleetTotalCount">0</div>
+                <div class="kpi-sub" id="fleetBatchSource">Pre-Flight Rollup</div>
+            </div>
+            <div class="card">
+                <h3>Ready for Protect Mode (LOW)</h3>
+                <div class="kpi-val" style="color:var(--low);" id="fleetLowCount">0</div>
+                <div class="kpi-sub">Zero blockers &mdash; Cutover immediately</div>
+            </div>
+            <div class="card">
+                <h3>Review I/O / WMI (MEDIUM)</h3>
+                <div class="kpi-val" style="color:var(--med);" id="fleetMedCount">0</div>
+                <div class="kpi-sub">Verify Tier 2 exclusion candidates</div>
+            </div>
+            <div class="card">
+                <h3>Hold &amp; Remediate (HIGH)</h3>
+                <div class="kpi-val" style="color:var(--high);" id="fleetHighCount">0</div>
+                <div class="kpi-sub">Active spawner loops, I/O churn, or WMI pressure</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="filter-bar">
+                <h3>Multi-Host Gatekeeper Table <span style="font-weight:400; text-transform:none; color:var(--muted); margin-left:8px;">(Click any row to view its Deep-Dive below)</span></h3>
+                <input type="text" id="hostFilterInput" class="search-input" placeholder="Filter by hostname or process..." oninput="filterFleetTable()">
+            </div>
+            <div style="overflow-x:auto; max-height: 360px; overflow-y:auto;">
+                <table id="fleetTable">
+                    <thead>
+                        <tr>
+                            <th>Hostname / Scope</th>
+                            <th>Cutover Grade</th>
+                            <th>S1 CPU Avg / Peak</th>
+                            <th>Sys CPU / Free RAM</th>
+                            <th>Findings</th>
+                            <th>Top Workload / Finding Summary</th>
+                            <th>Recommended Cutover Action</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Single-Server / Selected Host Deep-Dive Section -->
+    <div id="dashboard">
+        <div class="grid-4">
+            <div class="card">
+                <h3>Host &amp; S1 Agent <span id="schemaBadge" class="pill">v2.6</span></h3>
+                <div class="kpi-val" id="hostTitle">-</div>
+                <div class="kpi-sub" id="hostSub">-</div>
+            </div>
+            <div class="card">
+                <h3>Pre-Flight Cutover Rating</h3>
+                <div class="kpi-val"><span id="riskBadge" class="badge">-</span></div>
+                <div class="kpi-sub" id="riskSub">-</div>
+            </div>
+            <div class="card">
+                <h3>Quiet-Window S1 Agent Footprint</h3>
+                <div class="kpi-val" id="s1CpuVal">-</div>
+                <div class="kpi-sub" id="s1MemSub">-</div>
+            </div>
+            <div class="card">
+                <h3>Server Total CPU &amp; Free RAM</h3>
+                <div class="kpi-val" id="sysCpuVal">-</div>
+                <div class="kpi-sub" id="sysRamSub">-</div>
+            </div>
+        </div>
+
+        <!-- Flagged Findings -->
+        <div class="card" style="margin-bottom: 20px;">
+            <h3>Actionable Pre-Flight Findings (<span id="findingCount">0</span>)</h3>
+            <div id="findingsList"></div>
+        </div>
+
+        <!-- Two Column: WMI Health + Interop / Drivers -->
+        <div class="grid-2">
+            <div class="card">
+                <h3>WMI Health &amp; Event ID 5858 Callers</h3>
+                <div id="wmiBox"></div>
+            </div>
+            <div class="card">
+                <h3>Co-Loaded 3rd-Party DLLs &amp; Minifilter Drivers</h3>
+                <div id="interopBox"></div>
+            </div>
+        </div>
+
+        <!-- Process Spawner Loops -->
+        <div class="card" style="margin-bottom: 20px;">
+            <h3>Process Spawner Loops (Sysmon 1 / Security 4688 / Event Search)</h3>
+            <div style="overflow-x:auto;">
+                <table id="spawnerTable">
+                    <thead>
+                        <tr>
+                            <th>Severity</th>
+                            <th>Parent &rarr; Child</th>
+                            <th>Sustained / Rate</th>
+                            <th>Peak</th>
+                            <th>Burst Mins</th>
+                            <th>Total Spawns</th>
+                            <th>Top Redacted Command Line / Path</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Top Apps By Impact -->
+        <div class="card" style="margin-bottom: 20px;">
+            <h3>Top Non-Windows Applications Ranked by S1 Composite Impact Score</h3>
+            <div style="overflow-x:auto;">
+                <table id="appsTable">
+                    <thead>
+                        <tr>
+                            <th>Application</th>
+                            <th>Impact Score</th>
+                            <th>Child Spawns</th>
+                            <th>Write Ops / File Events</th>
+                            <th>Write MB / Sec</th>
+                            <th>60s App CPU %</th>
+                            <th>Executable / Target Path</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Targeted Workload Deep Dive -->
+        <div class="card">
+            <h3>Targeted Workload Deep-Dive (Matched Highlight Pattern)</h3>
+            <div style="overflow-x:auto;">
+                <table id="deepDiveTable">
+                    <thead>
+                        <tr>
+                            <th>Process</th>
+                            <th>PID</th>
+                            <th>S1 Hook DLL Injected</th>
+                            <th>Executable Path</th>
+                            <th>Redacted Command Line</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentFleetList = [];
+let currentSelectedReport = null;
+let activeExclusions = [];
+
+const fileInput = document.getElementById('fileInput');
+const exclInput = document.getElementById('exclInput');
+const dropzone = document.getElementById('dropzone');
+
+fileInput.addEventListener('change', e => { if (e.target.files.length) readFile(e.target.files[0]); });
+exclInput.addEventListener('change', e => { if (e.target.files.length) readFile(e.target.files[0]); });
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files.length) {
+        for (let f of e.dataTransfer.files) readFile(f);
+    }
+});
+
+function toggleGuidancePanel() {
+    const el = document.getElementById('guidanceSection');
+    if (el) {
+        const show = (el.style.display === 'none' || !el.style.display);
+        el.style.display = show ? 'block' : 'none';
+        if (show) updateCookbookQueries();
+    }
+}
+
+function setAppPreset(keywords) {
+    const el = document.getElementById('cbAppKeywords');
+    if (el) {
+        el.value = keywords;
+        updateCookbookQueries();
+    }
+}
+
+function updateCookbookQueries() {
+    const prefix = (document.getElementById('cbHostPrefix')?.value || '').trim();
+    const minCnt = parseInt(document.getElementById('cbMinCount')?.value || '50') || 50;
+    const rawApps = (document.getElementById('cbAppKeywords')?.value || '').trim();
+
+    const hostFilter = prefix ? `endpoint.name contains:anycase "${prefix}" and ` : '';
+    const appList = rawApps
+        ? rawApps.split(',').map(s => s.trim().replace(/^["']+|["']+$/g, '')).filter(Boolean)
+        : [];
+    const quotedApps = appList.length > 0
+        ? appList.map(a => `"${a}"`).join(', ')
+        : '"sqlservr", "oracle", "mongod", "java", "tomcat", "vmware", "horizon", "omnissa", "citrix", "epic", "hyperdrive", "imprivata", "twosense"';
+
+    const optionalProcFilter = appList.length > 0
+        ? ` and (src.process.name contains:anycase (${quotedApps}) or tgt.process.name contains:anycase (${quotedApps}) or tgt.process.image.path contains:anycase (${quotedApps}))`
+        : '';
+
+    const optionalFileFilter = appList.length > 0
+        ? ` and (src.process.name contains:anycase (${quotedApps}) or tgt.file.path contains:anycase (${quotedApps}))`
+        : '';
+
+    document.getElementById('q1').textContent =
+`${hostFilter}event.type = "Process Creation" and not (tgt.process.name in ("conhost.exe"))${optionalProcFilter}
+| group Count = count(), SampleCmd = hacklist(tgt.process.cmdline) by endpoint.name, src.process.name, tgt.process.name, tgt.process.image.path
+| filter Count >= ${minCnt}
+| sort -Count
+| limit 250`;
+
+    document.getElementById('q2').textContent =
+`${hostFilter}event.category = "file" and src.process.name != null and not (src.process.name in ("svchost.exe", "System"))${optionalFileFilter}
+| group FileEvents = count() by endpoint.name, src.process.name, tgt.file.path
+| filter FileEvents >= ${Math.max(100, minCnt * 10)}
+| sort -FileEvents
+| limit 200`;
+
+    document.getElementById('q3').textContent =
+`${hostFilter}event.type = "Process Creation" and (src.process.name contains:anycase (${quotedApps}) or tgt.process.name contains:anycase (${quotedApps}) or tgt.process.image.path contains:anycase (${quotedApps}))
+| group Count = count(), SampleCmd = hacklist(tgt.process.cmdline) by endpoint.name, src.process.name, tgt.process.name, tgt.process.image.path
+| filter Count >= ${minCnt}
+| sort -Count`;
+
+    document.getElementById('q4').textContent =
+`${hostFilter}event.category = "file" and (src.process.name contains:anycase (${quotedApps}) or tgt.file.path contains:anycase (${quotedApps}))
+| group FileEvents = count() by endpoint.name, src.process.name, tgt.file.path
+| filter FileEvents >= ${Math.max(100, minCnt * 10)}
+| sort -FileEvents
+| limit 200`;
+}
+
+function copyQueryText(preId, btnEl) {
+    const pre = document.getElementById(preId);
+    if (!pre) return;
+    navigator.clipboard.writeText(pre.textContent).then(() => {
+        const old = btnEl.innerText;
+        btnEl.innerText = 'Copied! ✓';
+        btnEl.style.borderColor = 'var(--low)';
+        setTimeout(() => { btnEl.innerText = old; btnEl.style.borderColor = ''; }, 1800);
+    });
+}
+
+function esc(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function normalizeWinPath(p) {
+    if (!p) return "";
+    return String(p).trim().toLowerCase()
+        .replace(/^\\device\\harddiskvolume\d+\\/i, "c:\\")
+        .replace(/%programfiles\(x86\)%/gi, "c:\\program files (x86)")
+        .replace(/%programfiles%/gi, "c:\\program files")
+        .replace(/%programdata%/gi, "c:\\programdata")
+        .replace(/%systemroot%|%windir%/gi, "c:\\windows")
+        .replace(/%systemdrive%/gi, "c:");
+}
+
+function wildcardToRegExp(pattern) {
+    let norm = normalizeWinPath(pattern);
+    let escaped = norm.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+    return new RegExp('^' + escaped, 'i');
+}
+
+function findMatchingExclusion(textOrPath) {
+    if (!textOrPath || activeExclusions.length === 0) return null;
+    let rawStr = String(textOrPath);
+    let m = rawStr.match(/path:\s*([^|]+?)(?:\s*\|\s*cmd:|$)/i);
+    let candidate = m ? m[1].trim() : rawStr.trim();
+    let normTarget = normalizeWinPath(candidate);
+    if (!normTarget) return null;
+
+    for (let ex of activeExclusions) {
+        if (!ex._regex) continue;
+        if (ex._regex.test(normTarget)) return ex;
+        if (ex._normPrefix && ex._normPrefix.length > 6 && normTarget.startsWith(ex._normPrefix)) return ex;
+    }
+    return null;
+}
+
+function loadExclusionsJson(exclArray, fileName) {
+    activeExclusions = exclArray.filter(x => x && x.condition).map(x => {
+        let normCond = normalizeWinPath(x.condition);
+        return {
+            name: x.name || "Unnamed Rule",
+            condition: x.condition,
+            _normPrefix: normCond.includes('*') ? normCond.split('*')[0] : normCond,
+            _regex: wildcardToRegExp(x.condition),
+            scopePath: x.scopePath || "",
+            pathType: x.pathType || "file",
+            mode: x.interactionLevel || x.engines || "suppress",
+            childProcess: !!x.childProcess,
+            hits: parseInt(x.hitCount30d || 0) || 0,
+            lastUpdate: x.lastUpdate || ""
+        };
+    }).sort((a,b) => b.hits - a.hits);
+
+    document.getElementById('exclusionsSection').style.display = 'block';
+    const totalHits = activeExclusions.reduce((acc, x) => acc + x.hits, 0);
+    document.getElementById('exclHeaderTitle').innerHTML = `Console Exclusions Audit (${esc(fileName)}) &mdash; ${activeExclusions.length} Rules | <span style="color:var(--low);">${totalHits.toLocaleString()} Total 30d Agent Hits</span>`;
+
+    const displayRules = activeExclusions.slice(0, 150);
+    const tbody = document.querySelector('#exclTable tbody');
+    tbody.innerHTML = displayRules.map(r => {
+        const shortScope = r.scopePath.split('\\').slice(-2).join(' \\ ');
+        return `
+        <tr>
+            <td><strong>${esc(r.name)}</strong></td>
+            <td><span class="badge ${r.hits > 0 ? 'badge-LOW' : 'badge-MEDIUM'}">${r.hits.toLocaleString()} hits</span></td>
+            <td class="mono">${esc(r.condition)}</td>
+            <td>${esc(r.pathType)}</td>
+            <td class="mono">${esc(r.mode)}</td>
+            <td>${r.childProcess ? '<span class="badge badge-LOW">TRUE</span>' : '<span class="pill">FALSE</span>'}</td>
+            <td style="font-size:11.5px; color:var(--muted);" title="${esc(r.scopePath)}">${esc(shortScope)}</td>
+            <td class="mono">${esc(r.lastUpdate.substring(0, 19))}</td>
+        </tr>`;
+    }).join('');
+
+    if (currentSelectedReport) renderReport(currentSelectedReport);
+}
+
+function filterExclTable() {
+    const q = (document.getElementById('exclFilterInput').value || '').toLowerCase();
+    const rows = document.querySelectorAll('#exclTable tbody tr');
+    rows.forEach(tr => {
+        tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+
+function readFile(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+        const text = e.target.result.trim();
+        if (file.name.toLowerCase().endsWith('.csv') || (!text.startsWith('{') && !text.startsWith('['))) {
+            const reports = parseCsvToReports(text, file.name);
+            if (reports.length > 0) {
+                renderFleetBatch(reports, file.name);
+            } else {
+                alert('No valid pre-flight or Event Search records found in CSV.');
+            }
+        } else {
+            try {
+                const data = JSON.parse(text);
+                if (data && Array.isArray(data.exclusions)) {
+                    loadExclusionsJson(data.exclusions, file.name);
+                } else if (Array.isArray(data)) {
+                    renderFleetBatch(data, file.name);
+                } else {
+                    document.getElementById('fleetSection').style.display = 'none';
+                    renderReport(data);
+                }
+            } catch (err) {
+                alert('Error parsing file: ' + err.message);
+            }
+        }
+    };
+    reader.readAsText(file);
+}
+
+function parseCsv(text) {
+    const rows = [];
+    let row = [], cur = '', inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i+1];
+        if (inQuotes) {
+            if (ch === '"' && next === '"') { cur += '"'; i++; }
+            else if (ch === '"') { inQuotes = false; }
+            else { cur += ch; }
+        } else {
+            if (ch === '"') { inQuotes = true; }
+            else if (ch === ',') { row.push(cur); cur = ''; }
+            else if (ch === '\r' && next === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; i++; }
+            else if (ch === '\n' || ch === '\r') { row.push(cur); rows.push(row); row = []; cur = ''; }
+            else { cur += ch; }
+        }
+    }
+    if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); }
+    return rows;
+}
+
+function parseCsvToReports(csvText, fileName) {
+    const rows = parseCsv(csvText);
+    if (rows.length < 2) return [];
+    const headers = rows[0].map(h => h.trim());
+
+    if (headers.includes("src.process.name") || headers.includes("tgt.process.name") || headers.includes("tgt.file.path") || headers.includes("FileEvents")) {
+        return buildPowerQueryReports(rows, headers, fileName);
+    }
+
+    const objs = [];
+    for (let i = 1; i < rows.length; i++) {
+        if (rows[i].length === 1 && rows[i][0].trim() === "") continue;
+        let o = {};
+        for (let c = 0; c < headers.length; c++) o[headers[c]] = (rows[i][c] !== undefined) ? rows[i][c] : "";
+        objs.push(o);
+    }
+
+    const byHost = {};
+    for (let r of objs) {
+        let host = (r["Hostname"] || r["endpoint.name"] || r["agent.computerName"] || "").trim();
+        let stdout = r["stdout"] || r["raw"] || "";
+        if (!host && stdout) {
+            let m = stdout.match(/S1 PRE-FLIGHT\s+([^\s|]+)/);
+            if (m) host = m[1].trim();
+        }
+        if (!host) continue;
+
+        if (!byHost[host]) {
+            byHost[host] = {
+                SchemaVersion: "2.6 (Data Lake CSV)",
+                HostSummary: {
+                    Hostname: host, LogicalCores: "-", TotalRamMB: "-", FreeRamPct: "-",
+                    S1AgentVersion: "-", OverallRisk: "LOW", FindingCount: 0,
+                    RuntimeSec: "-", ProcessLogSource: "Singularity Data Lake CSV"
+                },
+                QuietWindowMetrics: { S1CpuAvgPct: 0, S1CpuPeakPct: 0, S1MemPeakMB: 0, SystemCpuAvgPct: 0, SystemCpuPeakPct: 0 },
+                Findings: [], ProcessSpawnerLoops: [],
+                WmiHealth: { WinmgmtMemMB: 0, WmiPrvSETotalMemMB: 0, Error0x80041032Count15m: 0, Win32NTLogEventCount15m: 0, TopCaller5858: "none" },
+                InteropAndDrivers: { SvchostInspected: "-", SvchostDenied: 0, CoLoadedThirdPartyDlls: [], ThirdPartyMinifilters: [] },
+                TopAppsByImpact: [], TargetedWorkloadDeepDive: []
+            };
+        }
+        let hObj = byHost[host];
+        let rType = (r["RecordType"] || r["recordType"] || "").trim();
+        let sev = (r["Severity"] || r["severity"] || "LOW").trim().toUpperCase();
+        let subj = (r["Subject"] || r["subject"] || "").trim();
+        let mVal = parseFloat(r["MetricValue"] || r["metricValue"] || "0") || 0;
+        let mUnit = (r["MetricUnit"] || r["metricUnit"] || "").trim();
+        let det = (r["Detail"] || r["detail"] || "").trim();
+
+        if (rType === "HostPreFlightSummary") {
+            hObj.HostSummary.OverallRisk = sev;
+            hObj.HostSummary.S1AgentVersion = subj.replace("SentinelAgent_", "");
+            hObj.QuietWindowMetrics.S1CpuAvgPct = mVal;
+            let pk = det.match(/s1PeakPct=([\d.]+)/); if (pk) hObj.QuietWindowMetrics.S1CpuPeakPct = parseFloat(pk[1]);
+            let wm = det.match(/wmiMemMB=([\d.]+)/); if (wm) hObj.WmiHealth.WmiPrvSETotalMemMB = parseFloat(wm[1]);
+            let fc = det.match(/findings=(\d+)/); if (fc) hObj.HostSummary.FindingCount = parseInt(fc[1]);
+        } else if (rType) {
+            if (sev === "HIGH" || (sev === "MEDIUM" && hObj.HostSummary.OverallRisk === "LOW")) hObj.HostSummary.OverallRisk = sev;
+            hObj.Findings.push({
+                Severity: sev, Category: rType,
+                Headline: `${subj} (${mVal} ${mUnit})`,
+                Detail: det
+            });
+            hObj.HostSummary.FindingCount = Math.max(hObj.HostSummary.FindingCount, hObj.Findings.length);
+        }
+
+        if (stdout && stdout.includes("S1 PRE-FLIGHT")) {
+            parseStdoutIntoReport(stdout, hObj);
+        }
+    }
+    return Object.values(byHost);
+}
+
+function parseStdoutIntoReport(stdout, hObj) {
+    let m1 = stdout.match(/S1 PRE-FLIGHT\s+([^\s|]+)\s*\|\s*(\d+)\s*vCPU\s*\|\s*([^\s|\r\n]+)/);
+    if (m1) { hObj.HostSummary.LogicalCores = parseInt(m1[2]); hObj.HostSummary.S1AgentVersion = m1[3].trim(); }
+    let m2 = stdout.match(/RESULT\s+(LOW|MEDIUM|HIGH)\s*\((\d+)\s*findings\)\s*\|\s*spawners:\s*([^|]+)\|\s*runtime\s*([\d.]+)s/);
+    if (m2) {
+        hObj.HostSummary.OverallRisk = m2[1];
+        hObj.HostSummary.FindingCount = parseInt(m2[2]);
+        hObj.HostSummary.ProcessLogSource = m2[3].trim();
+        hObj.HostSummary.RuntimeSec = parseFloat(m2[4]);
+    }
+    let m3 = stdout.match(/AGENT cpu\s*([\d.]+)%\s*avg\s*\/\s*([\d.]+)%\s*peak\s*\|\s*mem\s*(\d+)MB\s*\|\s*SYS cpu\s*([\d.]+)%\s*\/\s*([\d.]+)%\s*\|\s*free RAM\s*([\d.]+)%/);
+    if (m3) {
+        hObj.QuietWindowMetrics.S1CpuAvgPct = parseFloat(m3[1]);
+        hObj.QuietWindowMetrics.S1CpuPeakPct = parseFloat(m3[2]);
+        hObj.QuietWindowMetrics.S1MemPeakMB = parseInt(m3[3]);
+        hObj.QuietWindowMetrics.SystemCpuAvgPct = parseFloat(m3[4]);
+        hObj.QuietWindowMetrics.SystemCpuPeakPct = parseFloat(m3[5]);
+        hObj.HostSummary.FreeRamPct = parseFloat(m3[6]);
+    }
+}
+
+function buildPowerQueryReports(rows, headers, fileName) {
+    const objs = [];
+    for (let i = 1; i < rows.length; i++) {
+        if (rows[i].length === 1 && rows[i][0].trim() === "") continue;
+        let o = {};
+        for (let c = 0; c < headers.length; c++) o[headers[c]] = (rows[i][c] !== undefined) ? rows[i][c] : "";
+        objs.push(o);
+    }
+    const byHost = {};
+    const fleetSpawns = {};
+    const fleetFiles = {};
+    const distinctHosts = new Set();
+
+    for (let r of objs) {
+        let host = (r["endpoint.name"] || r["Hostname"] || r["agent.computerName"] || "").trim();
+        if (host) distinctHosts.add(host);
+        let targetHost = host || "FLEET-QUERY-SUMMARY";
+
+        if (!byHost[targetHost]) {
+            byHost[targetHost] = {
+                SchemaVersion: "2.6",
+                HostSummary: {
+                    Hostname: targetHost, LogicalCores: "-", TotalRamMB: "-", FreeRamPct: "-",
+                    S1AgentVersion: "Event Search CSV", OverallRisk: "LOW", FindingCount: 0,
+                    RuntimeSec: "-", ProcessLogSource: fileName || "Event Search PowerQuery CSV"
+                },
+                QuietWindowMetrics: { S1CpuAvgPct: "-", S1CpuPeakPct: "-", S1MemPeakMB: "-", SystemCpuAvgPct: "-", SystemCpuPeakPct: "-" },
+                Findings: [], ProcessSpawnerLoops: [],
+                WmiHealth: { WinmgmtMemMB: "-", WmiPrvSETotalMemMB: "-", Error0x80041032Count15m: 0, Win32NTLogEventCount15m: 0, TopCaller5858: "Event Search Telemetry" },
+                InteropAndDrivers: { SvchostInspected: "-", SvchostDenied: 0, CoLoadedThirdPartyDlls: [], ThirdPartyMinifilters: [] },
+                TopAppsByImpact: [], TargetedWorkloadDeepDive: []
+            };
+        }
+        let hObj = byHost[targetHost];
+        let rawCount = parseFloat((r["Count"] || r["SpawnCount"] || r["FileEvents"] || r["count"] || "0").toString().replace(/,/g, "")) || 0;
+        let srcProc = (r["src.process.name"] || "").trim() || "null";
+        let tgtProc = (r["tgt.process.name"] || "").trim();
+        let tgtPath = (r["tgt.process.image.path"] || "").trim();
+        let tgtFile = (r["tgt.file.path"] || "").trim();
+        let sampleCmd = (r["SampleCmd"] || r["tgt.process.cmdline"] || "").trim();
+        if (rawCount <= 0) continue;
+
+        let isFileEvent = (!!tgtFile && !tgtProc);
+        if (isFileEvent) {
+            let fKey = srcProc + "|" + tgtFile;
+            if (!fleetFiles[fKey]) fleetFiles[fKey] = { src: srcProc, file: tgtFile, count: 0 };
+            fleetFiles[fKey].count += rawCount;
+
+            let sev = rawCount >= 20000 ? "HIGH" : (rawCount >= 1000 ? "MEDIUM" : "LOW");
+            if (sev === "HIGH" || (sev === "MEDIUM" && hObj.HostSummary.OverallRisk === "LOW")) hObj.HostSummary.OverallRisk = sev;
+            hObj.Findings.push({
+                Severity: sev, Category: "HighIoWriteChurn",
+                Headline: `I/O file churn: ${srcProc} -> ${rawCount.toLocaleString()} file events`,
+                Detail: `path: ${tgtFile}`
+            });
+            hObj.TopAppsByImpact.push({
+                ProcessName: srcProc, ImpactScore: +(rawCount / 500.0).toFixed(1),
+                ChildSpawnsPerMin: 0, WriteOpsPerSec: rawCount, WriteMBPerSec: 0, CpuPct: 0, ExecutablePath: tgtFile
+            });
+        } else if (tgtProc) {
+            let pKey = srcProc + "|" + tgtProc + "|" + tgtPath;
+            if (!fleetSpawns[pKey]) fleetSpawns[pKey] = { src: srcProc, tgt: tgtProc, path: tgtPath, cmd: sampleCmd, count: 0, maxPerHost: 0, hosts: new Set() };
+            fleetSpawns[pKey].count += rawCount;
+            if (rawCount > fleetSpawns[pKey].maxPerHost) fleetSpawns[pKey].maxPerHost = rawCount;
+            if (host) fleetSpawns[pKey].hosts.add(host);
+
+            let sev = rawCount >= 100 ? "HIGH" : (rawCount >= 15 ? "MEDIUM" : "LOW");
+            if (sev === "HIGH" || (sev === "MEDIUM" && hObj.HostSummary.OverallRisk === "LOW")) hObj.HostSummary.OverallRisk = sev;
+            if (rawCount >= 10) {
+                hObj.Findings.push({
+                    Severity: sev, Category: "ProcessSpawnerLoop",
+                    Headline: `${srcProc} -> ${tgtProc}: ${rawCount.toLocaleString()} spawns`,
+                    Detail: `path: ${tgtPath}` + (sampleCmd ? ` | cmd: ${sampleCmd.substring(0, 140)}` : "")
+                });
+            }
+            hObj.ProcessSpawnerLoops.push({
+                Severity: sev, ParentProcess: srcProc, ChildProcess: tgtProc,
+                SustainedPerMin: +(rawCount / 48.0).toFixed(1), PeakPerMin: rawCount, BurstMins: "-",
+                TotalSpawns: rawCount, SpanMins: "48h", TopCommand: sampleCmd || tgtPath
+            });
+            hObj.TopAppsByImpact.push({
+                ProcessName: tgtProc, ImpactScore: +(rawCount * 0.5).toFixed(1),
+                ChildSpawnsPerMin: rawCount, WriteOpsPerSec: 0, WriteMBPerSec: 0, CpuPct: 0, ExecutablePath: tgtPath || tgtProc
+            });
+        }
+        hObj.HostSummary.FindingCount = hObj.Findings.length;
+    }
+
+    const reportList = Object.values(byHost);
+    if (distinctHosts.size > 1) {
+        const masterFindings = [];
+        const masterSpawners = [];
+        const masterApps = {};
+        Object.values(fleetSpawns).sort((a,b) => b.count - a.count).slice(0, 15).forEach(s => {
+            let sev = s.count >= 2000 ? "HIGH" : (s.count >= 250 ? "MEDIUM" : "LOW");
+            if (sev !== "LOW") {
+                masterFindings.push({
+                    Severity: sev, Category: "ProcessSpawnerLoop",
+                    Headline: `${s.src} -> ${s.tgt}: ${s.count.toLocaleString()} spawns across ${s.hosts.size} hosts (max ${s.maxPerHost}/host)`,
+                    Detail: `path: ${s.path}`
+                });
+                masterSpawners.push({
+                    Severity: sev, ParentProcess: s.src, ChildProcess: s.tgt,
+                    SustainedPerMin: +(s.count / 48.0).toFixed(1), PeakPerMin: s.maxPerHost, BurstMins: `${s.hosts.size} hosts`,
+                    TotalSpawns: s.count, SpanMins: "48h", TopCommand: s.cmd || s.path
+                });
+            }
+            if (!masterApps[s.tgt]) masterApps[s.tgt] = { ProcessName: s.tgt, ChildSpawnsPerMin: 0, WriteOpsPerSec: 0, WriteMBPerSec: 0, CpuPct: 0, ExecutablePath: s.path || s.tgt, ImpactScore: 0 };
+            masterApps[s.tgt].ChildSpawnsPerMin += s.count;
+            masterApps[s.tgt].ImpactScore = +(masterApps[s.tgt].ImpactScore + (s.count / 100.0)).toFixed(1);
+        });
+        reportList.unshift({
+            SchemaVersion: "2.6",
+            HostSummary: {
+                Hostname: `FLEET-SUMMARY (${distinctHosts.size} Hosts)`, LogicalCores: "-", TotalRamMB: "-", FreeRamPct: "-",
+                S1AgentVersion: "Event Search Rollup", OverallRisk: masterFindings.some(x => x.Severity === "HIGH") ? "HIGH" : "MEDIUM",
+                FindingCount: masterFindings.length, RuntimeSec: "-", ProcessLogSource: `Event Search (${distinctHosts.size} Hosts)`
+            },
+            QuietWindowMetrics: { S1CpuAvgPct: "-", S1CpuPeakPct: "-", S1MemPeakMB: "-", SystemCpuAvgPct: "-", SystemCpuPeakPct: "-" },
+            Findings: masterFindings, ProcessSpawnerLoops: masterSpawners,
+            WmiHealth: { WinmgmtMemMB: "-", WmiPrvSETotalMemMB: "-", Error0x80041032Count15m: 0, Win32NTLogEventCount15m: 0, TopCaller5858: `Aggregated across ${distinctHosts.size} hosts` },
+            InteropAndDrivers: { SvchostInspected: "-", SvchostDenied: 0, CoLoadedThirdPartyDlls: [], ThirdPartyMinifilters: [] },
+            TopAppsByImpact: Object.values(masterApps).sort((a,b) => b.ImpactScore - a.ImpactScore).slice(0, 15),
+            TargetedWorkloadDeepDive: []
+        });
+    }
+    return reportList;
+}
+
+function renderFleetBatch(reports, sourceLabel) {
+    currentFleetList = reports;
+    document.getElementById('fleetSection').style.display = 'block';
+    document.getElementById('fleetTotalCount').textContent = reports.length;
+    document.getElementById('fleetBatchSource').textContent = sourceLabel || 'Batch Rollup';
+
+    let low = 0, med = 0, high = 0;
+    reports.forEach(r => {
+        const risk = r.HostSummary?.OverallRisk || 'LOW';
+        if (risk === 'HIGH') high++;
+        else if (risk === 'MEDIUM') med++;
+        else low++;
+    });
+    document.getElementById('fleetLowCount').textContent = low;
+    document.getElementById('fleetMedCount').textContent = med;
+    document.getElementById('fleetHighCount').textContent = high;
+
+    populateFleetTable(reports);
+    if (reports.length > 0) selectFleetHost(0);
+}
+
+function populateFleetTable(reports) {
+    const tbody = document.querySelector('#fleetTable tbody');
+    tbody.innerHTML = reports.map((r, idx) => {
+        const hs = r.HostSummary || {};
+        const qw = r.QuietWindowMetrics || {};
+        const risk = hs.OverallRisk || 'LOW';
+        const topF = (r.Findings && r.Findings.length > 0) ? r.Findings[0].Headline : 'Clean baseline — ready for Protect cutover';
+        const actionTxt = risk === 'HIGH' ? '🔴 Hold — Fix Spawner / Exclusion' : (risk === 'MEDIUM' ? '🟡 Review Tier 2 Exclusion' : '🟢 Cutover to Protect');
+        return `
+            <tr class="clickable-row" data-idx="${idx}" onclick="selectFleetHost(${idx})">
+                <td class="mono"><strong>${esc(hs.Hostname)}</strong></td>
+                <td><span class="badge badge-${esc(risk)}">${esc(risk)}</span></td>
+                <td>${esc(qw.S1CpuAvgPct)}% avg / ${esc(qw.S1CpuPeakPct)}% peak</td>
+                <td>${esc(qw.SystemCpuAvgPct)}% / ${esc(hs.FreeRamPct)}% free</td>
+                <td><strong>${hs.FindingCount || 0}</strong></td>
+                <td class="mono">${esc(topF)}</td>
+                <td><strong>${actionTxt}</strong></td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function filterFleetTable() {
+    const q = (document.getElementById('hostFilterInput').value || '').toLowerCase();
+    const rows = document.querySelectorAll('#fleetTable tbody tr');
+    rows.forEach(tr => {
+        tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+
+function selectFleetHost(idx) {
+    const rows = document.querySelectorAll('#fleetTable tbody tr');
+    rows.forEach(tr => tr.classList.toggle('active-row', parseInt(tr.getAttribute('data-idx')) === idx));
+    if (currentFleetList[idx]) renderReport(currentFleetList[idx]);
+}
+
+function normalizeSchema(raw) {
+    if (raw.HostSummary) {
+        return {
+            schema: raw.SchemaVersion || '2.6',
+            host: raw.HostSummary.Hostname,
+            cores: raw.HostSummary.LogicalCores,
+            totalRamMB: raw.HostSummary.TotalRamMB,
+            freeRamPct: raw.HostSummary.FreeRamPct,
+            s1Ver: raw.HostSummary.S1AgentVersion,
+            risk: raw.HostSummary.OverallRisk,
+            runtimeSec: raw.HostSummary.RuntimeSec,
+            logSource: raw.HostSummary.ProcessLogSource,
+            s1CpuAvg: raw.QuietWindowMetrics?.S1CpuAvgPct ?? 0,
+            s1CpuPeak: raw.QuietWindowMetrics?.S1CpuPeakPct ?? 0,
+            s1MemMB: raw.QuietWindowMetrics?.S1MemPeakMB ?? 0,
+            sysCpuAvg: raw.QuietWindowMetrics?.SystemCpuAvgPct ?? 0,
+            sysCpuPeak: raw.QuietWindowMetrics?.SystemCpuPeakPct ?? 0,
+            findings: raw.Findings || [],
+            spawners: raw.ProcessSpawnerLoops || [],
+            wmi: {
+                winmgmtMB: raw.WmiHealth?.WinmgmtMemMB ?? 0,
+                wmiprvseMB: raw.WmiHealth?.WmiPrvSETotalMemMB ?? 0,
+                err0x80041032: raw.WmiHealth?.Error0x80041032Count15m ?? 0,
+                ntLogEvt: raw.WmiHealth?.Win32NTLogEventCount15m ?? 0,
+                topCaller: raw.WmiHealth?.TopCaller5858 || 'none'
+            },
+            interop: {
+                inspected: raw.InteropAndDrivers?.SvchostInspected ?? 0,
+                denied: raw.InteropAndDrivers?.SvchostDenied ?? 0,
+                dlls: raw.InteropAndDrivers?.CoLoadedThirdPartyDlls || [],
+                filters: raw.InteropAndDrivers?.ThirdPartyMinifilters || []
+            },
+            apps: raw.TopAppsByImpact || [],
+            deepDive: raw.TargetedWorkloadDeepDive || []
+        };
+    }
+    return raw;
+}
+
+function renderReport(raw) {
+    currentSelectedReport = raw;
+    const d = normalizeSchema(raw);
+    document.getElementById('dashboard').style.display = 'block';
+    document.getElementById('schemaBadge').textContent = d.schema;
+    document.getElementById('hostTitle').textContent = d.host;
+    document.getElementById('hostSub').textContent = `${d.cores} vCPU | S1 ${d.s1Ver} | Source: ${d.logSource}`;
+
+    const rb = document.getElementById('riskBadge');
+    rb.textContent = d.risk;
+    rb.className = 'badge badge-' + d.risk;
+    document.getElementById('riskSub').textContent = `${d.findings.length} finding(s) | Runtime: ${d.runtimeSec}s`;
+
+    document.getElementById('s1CpuVal').textContent = `${d.s1CpuAvg}% avg / ${d.s1CpuPeak}% peak`;
+    document.getElementById('s1MemSub').textContent = `SentinelOne Working Set: ${d.s1MemMB} MB`;
+
+    document.getElementById('sysCpuVal').textContent = `${d.sysCpuAvg}% avg / ${d.sysCpuPeak}% peak`;
+    document.getElementById('sysRamSub').textContent = `Free RAM: ${d.freeRamPct}%`;
+
+    document.getElementById('findingCount').textContent = d.findings.length;
+    const fList = document.getElementById('findingsList');
+    if (d.findings.length === 0) {
+        fList.innerHTML = `<div class="finding-item" style="border-color:var(--low);"><div class="finding-head"><span class="badge badge-LOW">LOW</span> Workload meets all pre-flight thresholds for Audit-to-Protect cutover.</div></div>`;
+    } else {
+        fList.innerHTML = d.findings.map((f, idx) => {
+            const mx = findMatchingExclusion(f.Detail || f.Headline);
+            const exclBadge = mx ? `<span class="badge badge-LOW" style="margin-left:auto;">✅ EXCLUDED: ${esc(mx.name)} (${mx.hits.toLocaleString()} hits | ${esc(mx.mode)})</span>` : '';
+            return `
+            <div class="finding-item" style="${mx ? 'border-left: 4px solid var(--low);' : ''}">
+                <div class="finding-head">
+                    <span class="badge badge-${esc(f.Severity)}">${esc(f.Severity)}</span>
+                    <span>#${idx+1} [${esc(f.Category || 'Check')}] ${esc(f.Headline)}</span>
+                    ${exclBadge}
+                </div>
+                <div class="finding-detail">${esc(f.Detail)}</div>
+            </div>`;
+        }).join('');
+    }
+
+    document.getElementById('wmiBox').innerHTML = `
+        <div class="kv-row"><span>Winmgmt Service Memory</span><span>${d.wmi.winmgmtMB} MB</span></div>
+        <div class="kv-row"><span>WmiPrvSE Total Memory</span><span>${d.wmi.wmiprvseMB} MB</span></div>
+        <div class="kv-row"><span>0x80041032 (WBEM_E_CALL_CANCELLED) (15m)</span><span>${d.wmi.err0x80041032}</span></div>
+        <div class="kv-row"><span>Top Event ID 5858 Caller</span><span class="mono">${esc(d.wmi.topCaller)}</span></div>
+    `;
+
+    const dllPills = d.interop.dlls.length ? d.interop.dlls.map(x => `<span class="pill" style="border-color:var(--med);">${esc(x)}</span>`).join('') : '<span class="pill">none</span>';
+    const fltPills = d.interop.filters.length ? d.interop.filters.map(x => `<span class="pill">${esc(x)}</span>`).join('') : '<span class="pill">none (Microsoft/S1 only)</span>';
+    document.getElementById('interopBox').innerHTML = `
+        <div class="kv-row"><span>svchost.exe / WmiPrvSE.exe Inspected</span><span>${d.interop.inspected} procs (${d.interop.denied} denied)</span></div>
+        <div style="margin-top:10px; font-size:13px; color:var(--muted);">3rd-Party DLLs Co-Loaded with S1 <code>InProcessClient64.dll</code>:</div>
+        <div class="pill-list">${dllPills}</div>
+        <div style="margin-top:12px; font-size:13px; color:var(--muted);">Non-Microsoft / Non-S1 Kernel Minifilters:</div>
+        <div class="pill-list">${fltPills}</div>
+    `;
+
+    const spBody = document.querySelector('#spawnerTable tbody');
+    if (d.spawners.length === 0) {
+        spBody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">See Actionable Findings above for process creation &amp; I/O details.</td></tr>`;
+    } else {
+        spBody.innerHTML = d.spawners.slice(0, 25).map(s => `
+            <tr>
+                <td><span class="badge badge-${esc(s.Severity)}">${esc(s.Severity)}</span></td>
+                <td class="mono"><strong>${esc(s.ParentProcess)} &rarr; ${esc(s.ChildProcess)}</strong></td>
+                <td><strong>${s.SustainedPerMin}</strong></td>
+                <td>${s.PeakPerMin}</td>
+                <td>${s.BurstMins}</td>
+                <td>${s.TotalSpawns} (${s.SpanMins})</td>
+                <td class="mono">${esc(s.TopCommand)}</td>
+            </tr>
+        `).join('');
+    }
+
+    const maxScore = Math.max(10, ...d.apps.map(a => a.ImpactScore || 0));
+    const appBody = document.querySelector('#appsTable tbody');
+    if (d.apps.length === 0) {
+        appBody.innerHTML = `<tr><td colspan="7" style="color:var(--muted);">No non-OS applications active.</td></tr>`;
+    } else {
+        appBody.innerHTML = d.apps.slice(0, 20).map(a => {
+            const pct = Math.min(100, Math.round(((a.ImpactScore || 0) / maxScore) * 100));
+            const mx = findMatchingExclusion(a.ExecutablePath);
+            const exclTag = mx ? ` <span class="badge badge-LOW" style="font-size:10.5px;">✅ EXCLUDED (${mx.hits.toLocaleString()} hits)</span>` : '';
+            return `
+            <tr>
+                <td><strong>${esc(a.ProcessName)}</strong>${exclTag}</td>
+                <td style="min-width:130px;">
+                    <strong>${a.ImpactScore}</strong>
+                    <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%"></div></div>
+                </td>
+                <td>${(a.ChildSpawnsPerMin || 0).toLocaleString()}</td>
+                <td><strong>${(a.WriteOpsPerSec || 0).toLocaleString()}</strong></td>
+                <td>${a.WriteMBPerSec || 0} MB/s</td>
+                <td>${a.CpuPct || 0}%</td>
+                <td class="mono">${esc(a.ExecutablePath)}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    const ddBody = document.querySelector('#deepDiveTable tbody');
+    if (d.deepDive.length === 0) {
+        ddBody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No processes matched TargetHighlightPattern.</td></tr>`;
+    } else {
+        ddBody.innerHTML = d.deepDive.map(p => `
+            <tr>
+                <td><strong>${esc(p.ProcessName)}</strong></td>
+                <td class="mono">${esc(p.PID)}</td>
+                <td>${String(p.S1DllInjected).toLowerCase() === 'true' ? '<span class="badge badge-MEDIUM">Injected</span>' : '<span class="pill">False</span>'}</td>
+                <td class="mono">${esc(p.ExecutablePath)}</td>
+                <td class="mono">${esc(p.RedactedCommandLine)}</td>
+            </tr>
+        `).join('');
+    }
+}
+
+updateCookbookQueries();
+</script>
+
+
+<!-- BEGIN S1 PREFLIGHT v2.7 APP TABLE ENHANCER -->
+<script>
+(function() {
+  var origParse = JSON.parse;
+  window.__s1LastV27Apps = {};
+  JSON.parse = function(text) {
+    var obj = origParse.apply(this, arguments);
+    try {
+      if (obj && obj.TopAppsByImpact && Array.isArray(obj.TopAppsByImpact)) {
+        obj.TopAppsByImpact.forEach(function(app) {
+          if (app && app.ProcessName) {
+            window.__s1LastV27Apps[app.ProcessName] = app;
+          }
+        });
+        setTimeout(enhanceTopAppsTable, 120);
+      }
+    } catch (e) {}
+    return obj;
+  };
+
+  function enhanceTopAppsTable() {
+    var tables = document.querySelectorAll('table');
+    tables.forEach(function(tbl) {
+      var ths = tbl.querySelectorAll('thead th, tr th');
+      if (!ths.length) return;
+      var hdrText = Array.from(ths).map(function(h){ return (h.textContent || '').trim(); }).join('|');
+      if (hdrText.indexOf('Impact') === -1 && hdrText.indexOf('Write') === -1) return;
+
+      var headerRow = ths[0].parentElement;
+      if (!headerRow.querySelector('.s1-v27-col')) {
+        ['Brand / Publisher', 'RAM (MB)', 'S1 Hooked', 'Suggested Exclusion Mode & Folder'].forEach(function(title) {
+          var th = document.createElement('th');
+          th.className = 's1-v27-col';
+          th.textContent = title;
+          th.style.cssText = 'color:#38bdf8; font-size:11.5px; padding:8px; text-align:left; border-bottom:1px solid #334155;';
+          headerRow.appendChild(th);
+        });
+      }
+
+      var rows = tbl.querySelectorAll('tbody tr');
+      rows.forEach(function(tr) {
+        if (tr.querySelector('.s1-v27-cell')) return;
+        var firstCell = tr.querySelector('td');
+        if (!firstCell) return;
+        var rawText = (firstCell.textContent || '').trim();
+        var matchedApp = null;
+        Object.keys(window.__s1LastV27Apps).forEach(function(k) {
+          if (rawText.indexOf(k) !== -1) matchedApp = window.__s1LastV27Apps[k];
+        });
+
+        var pubText  = matchedApp && matchedApp.BrandPublisher ? (matchedApp.BrandPublisher + (matchedApp.ProductName && matchedApp.ProductName !== matchedApp.ProcessName ? ' (' + matchedApp.ProductName + ')' : '')) : '—';
+        var ramText  = matchedApp && matchedApp.WorkingSetMB !== undefined ? (matchedApp.WorkingSetMB + ' MB') : '—';
+        var hookBool = matchedApp && matchedApp.S1DllInjected !== undefined ? matchedApp.S1DllInjected : null;
+        var exclText = matchedApp && matchedApp.SuggestedExclusionMode ? (matchedApp.SuggestedExclusionMode + (matchedApp.SuggestedExclusionFolder ? ' -> ' + matchedApp.SuggestedExclusionFolder : '')) : '—';
+
+        var tdPub = document.createElement('td');
+        tdPub.className = 's1-v27-cell';
+        tdPub.style.cssText = 'padding:6px 8px; font-size:12px; color:#e2e8f0; font-weight:600;';
+        tdPub.textContent = pubText;
+
+        var tdRam = document.createElement('td');
+        tdRam.className = 's1-v27-cell';
+        tdRam.style.cssText = 'padding:6px 8px; font-size:12px; color:#cbd5e1; font-family:Consolas,monospace;';
+        tdRam.textContent = ramText;
+
+        var tdHook = document.createElement('td');
+        tdHook.className = 's1-v27-cell';
+        tdHook.style.cssText = 'padding:6px 8px; font-size:11.5px; font-weight:700;';
+        if (hookBool === true) {
+          tdHook.innerHTML = '<span style="background:#7c2d12;color:#fdba74;padding:2px 7px;border-radius:4px;">HOOKED</span>';
+        } else if (hookBool === false) {
+          tdHook.innerHTML = '<span style="background:#064e3b;color:#6ee7b7;padding:2px 7px;border-radius:4px;">Excluded / No</span>';
+        } else {
+          tdHook.textContent = '—';
+        }
+
+        var tdExcl = document.createElement('td');
+        tdExcl.className = 's1-v27-cell';
+        tdExcl.style.cssText = 'padding:6px 8px; font-size:11.5px; color:#38bdf8; font-family:Consolas,monospace;';
+        tdExcl.textContent = exclText;
+
+        tr.appendChild(tdPub);
+        tr.appendChild(tdRam);
+        tr.appendChild(tdHook);
+        tr.appendChild(tdExcl);
+      });
+    });
+  }
+
+  document.addEventListener('change', function(){ setTimeout(enhanceTopAppsTable, 200); });
+  document.addEventListener('drop',   function(){ setTimeout(enhanceTopAppsTable, 200); });
+  document.addEventListener('click',  function(){ setTimeout(enhanceTopAppsTable, 150); });
+})();
+</script>
+<!-- END S1 PREFLIGHT v2.7 APP TABLE ENHANCER -->
+<!-- BEGIN S1 PREFLIGHT v3.3 BRAND & PILOT GROUP COOKBOOK UPGRADE -->
+<style>
+  #s1-brand-cookbook-panel {
+    background: linear-gradient(145deg, #111827 0%, #1e293b 100%);
+    border: 1px solid #38bdf8;
+    border-radius: 10px;
+    padding: 20px;
+    margin: 0 0 20px 0;
+    color: #f8fafc;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  #s1-brand-cookbook-panel h3 {
+    margin: 0 0 6px 0;
+    font-size: 16px;
+    color: #38bdf8;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #s1-brand-cookbook-panel .sub-desc {
+    font-size: 13px;
+    color: #cbd5e1;
+    margin-bottom: 14px;
+    line-height: 1.45;
+  }
+  .s1-cb-controls {
+    display: grid;
+    grid-template-columns: 190px 1fr 1.2fr;
+    gap: 12px;
+    background: #0f172a;
+    padding: 14px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 900px) {
+    .s1-cb-controls { grid-template-columns: 1fr; }
+  }
+  .s1-cb-field label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #94a3b8;
+    margin-bottom: 5px;
+    font-weight: 700;
+  }
+  .s1-cb-field input, .s1-cb-field select {
+    width: 100%;
+    box-sizing: border-box;
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #f8fafc;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: Consolas, monospace;
+  }
+  .s1-cb-field input:focus, .s1-cb-field select:focus {
+    outline: none;
+    border-color: #38bdf8;
+  }
+  .s1-cb-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 16px;
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .s1-cb-chip {
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 11.5px;
+    transition: all 0.15s ease;
+  }
+  .s1-cb-chip:hover {
+    border-color: #38bdf8;
+    color: #38bdf8;
+    background: #0f172a;
+  }
+  .s1-cb-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 14px;
+  }
+  .s1-cb-card {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .s1-cb-card-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .s1-cb-card-title {
+    font-weight: 700;
+    font-size: 14px;
+    color: #f1f5f9;
+  }
+  .s1-cb-badge {
+    font-size: 10.5px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 700;
+    white-space: nowrap;
+    background: #1e3a8a;
+    color: #93c5fd;
+  }
+  .s1-cb-badge.ext { background: #3b0764; color: #d8b4fe; }
+  .s1-cb-badge.disc { background: #064e3b; color: #6ee7b7; }
+  .s1-cb-card-desc {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-bottom: 10px;
+    line-height: 1.4;
+  }
+  .s1-cb-code {
+    background: #020617;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 10px;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 11.5px;
+    color: #38bdf8;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0 0 10px 0;
+    max-height: 170px;
+    overflow-y: auto;
+  }
+  .s1-cb-copy-btn {
+    align-self: flex-end;
+    background: #0284c7;
+    color: #ffffff;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .s1-cb-copy-btn:hover { background: #0369a1; }
+</style>
+
+<script>
+(function() {
+  function buildBrandCookbookHTML() {
+    var wrapper = document.createElement('div');
+    wrapper.id = 's1-brand-cookbook-panel';
+    wrapper.innerHTML = ''
+      + '<h3><span>&#128214; CUSTOM EVENT SEARCH QUERY BUILDER &amp; BRAND / PILOT ONBOARDING COOKBOOK</span><span class="s1-cb-badge disc">BRAND &amp; SIGNER X-RAY</span></h3>'
+      + '<div class="sub-desc">'
+      + 'Onboard new clinical/enterprise applications or server waves in a <b>Pilot Group</b> using only the <b>Brand / Publisher name</b> (catches cryptic binaries like <code>mp.exe</code> or <code>caches.exe</code> via Digital Certificate Signer <code>src.process.publisher</code>, PE Description <code>src.process.displayName</code>, and folder paths) — or run <b>Card 1 (Blind Auto-Discovery)</b> to find all unexcluded 3rd-party apps.'
+      + '</div>'
+      + '<div class="s1-cb-controls">'
+      + '  <div class="s1-cb-field">'
+      + '    <label>1. Scope Filter Type</label>'
+      + '    <select id="s1-cb-scope-type">'
+      + '      <option value="contains">endpoint.name contains</option>'
+      + '      <option value="group">group.name =</option>'
+      + '      <option value="in">endpoint.name in (...)</option>'
+      + '      <option value="none">All Endpoints (No Filter)</option>'
+      + '    </select>'
+      + '  </div>'
+      + '  <div class="s1-cb-field">'
+      + '    <label>2. Target HostPrefix / Group / Server List</label>'
+      + '    <input type="text" id="s1-cb-scope-val" value="VHDP11SDRTF" placeholder="e.g. VHDP11SDRTF or VDI Workstations" />'
+      + '  </div>'
+      + '  <div class="s1-cb-field">'
+      + '    <label>3. Brand / Vendor / App Keyword(s) (Comma-Separated)</label>'
+      + '    <input type="text" id="s1-cb-brand-val" value="Siemens, Philips, Desigo, Roche" placeholder="e.g. Siemens, Philips, Roche, SnapComms" />'
+      + '  </div>'
+      + '</div>'
+      + '<div class="s1-cb-chips">'
+      + '  <span><b>Quick Example Presets:</b></span>'
+      + '  <button type="button" class="s1-cb-chip" data-scope="contains" data-sval="VHDP11SDRTF" data-bval="SnapClient, PrinterInstaller, ws1etlm, Bridge64">VDI Remaining File Paths</button>'
+      + '  <button type="button" class="s1-cb-chip" data-scope="contains" data-sval="NYP" data-bval="Siemens, Desigo">Example: Siemens / Desigo</button>'
+      + '  <button type="button" class="s1-cb-chip" data-scope="contains" data-sval="NYP" data-bval="Philips, PACS">Example: Philips PACS</button>'
+      + '  <button type="button" class="s1-cb-chip" data-scope="contains" data-sval="NYP" data-bval="Roche, cobas, navify">Example: Roche Cobas / navify</button>'
+      + '  <button type="button" class="s1-cb-chip" data-scope="in" data-sval="NYPLUTRONUAT, NYPSAFETRUAT03" data-bval="Lutron, SafeTrace">Example: UAT Pilot Servers</button>'
+      + '  <button type="button" class="s1-cb-chip" data-scope="contains" data-sval="SRV" data-bval="sqlservr, java, mongod">Example: Databases &amp; App Servers</button>'
+      + '</div>'
+      + '<div class="s1-cb-grid" id="s1-cb-cards-container"></div>';
+    return wrapper;
+  }
+
+  function formatScopeClause(type, rawVal) {
+    var val = (rawVal || '').trim();
+    if (type === 'none' || !val) return '';
+    if (type === 'group') return 'group.name = "' + val.replace(/"/g, '') + '"';
+    if (type === 'in') {
+      var parts = val.split(',').map(function(s){ return '"' + s.trim().replace(/"/g, '') + '"'; }).filter(Boolean);
+      return 'endpoint.name in (' + parts.join(', ') + ')';
+    }
+    return 'endpoint.name contains "' + val.replace(/"/g, '') + '"';
+  }
+
+  function formatBrandTerms(rawBrand) {
+    var parts = (rawBrand || '').split(',').map(function(s){ return s.trim().replace(/"/g, ''); }).filter(Boolean);
+    if (!parts.length) parts = ['VENDOR_NAME'];
+    return parts.map(function(p){ return '"' + p + '"'; }).join(', ');
+  }
+
+  function updateBrandQueries() {
+    var stype = document.getElementById('s1-cb-scope-type').value;
+    var sval  = document.getElementById('s1-cb-scope-val').value;
+    var bval  = document.getElementById('s1-cb-brand-val').value;
+
+    var scope = formatScopeClause(stype, sval);
+    var scopePrefix = scope ? (scope + ' and ') : '';
+    var bTerms = formatBrandTerms(bval);
+
+    var queries = [
+      {
+        title: '1. Pilot Group "Blind Auto-Discovery" (All Unexcluded 3rd-Party Brands)',
+        badge: 'Zero App Info Needed',
+        badgeClass: 'disc',
+        desc: 'Use on VDI or any Pilot Group to discover every unexcluded non-Microsoft vendor ranked by Brand Signer (src.process.publisher), binary path, and event category.',
+        sql: scopePrefix + 'src.process.name != null\n'
+           + '| filter !(src.process.publisher contains ("MICROSOFT", "Microsoft")) and !(src.process.image.path contains "SplunkUniversalForwarder")\n'
+           + '| group Total_Events = count(), File_Events = count(event.category = "file"), Reg_Events = count(event.category = "registry"), Indicator_Events = count(event.category = "indicators"), Spawns = count(event.type = "Process Creation"), Hosts = estimate_distinct(endpoint.name) by Brand_Publisher = src.process.publisher, App_Title = src.process.displayName, Binary = src.process.name, Path = src.process.image.path\n'
+           + '| sort -Total_Events\n'
+           + '| limit 30'
+      },
+      {
+        title: '2. Brand / Vendor 360 X-Ray (By Signer, App Title, Process & Path)',
+        badge: 'Maps to: Performance Focus',
+        badgeClass: '',
+        desc: 'Finds all binaries and activity for the brand(s) above — even when the executable has a generic name (like mp.exe or caches.exe) — by checking Digital Certificate Publisher and PE Display Name.',
+        sql: scopePrefix + '(src.process.publisher contains IgnoreCase(' + bTerms + ') or src.process.displayName contains IgnoreCase(' + bTerms + ') or src.process.image.path contains IgnoreCase(' + bTerms + ') or tgt.file.path contains IgnoreCase(' + bTerms + ') or tgt.process.image.path contains IgnoreCase(' + bTerms + '))\n'
+           + '| group Events = count(), Hosts = estimate_distinct(endpoint.name) by Brand_Signer = src.process.publisher, Product_Name = src.process.displayName, Binary = src.process.name, Binary_Path = src.process.image.path, Category = event.category\n'
+           + '| sort -Events\n'
+           + '| limit 30'
+      },
+      {
+        title: '3. Brand File, Cache & Lockfile Path Finder (Target Folders)',
+        badge: 'Maps to: Folder Exclusion',
+        badgeClass: '',
+        desc: 'Pinpoints the exact C:\\ProgramData, AppData, or Temp folders where the brand or process writes files, temp data, or lockfiles (.lck/.tmp/.dat/.db).',
+        sql: scopePrefix + 'event.category = "file" and (src.process.publisher contains IgnoreCase(' + bTerms + ') or src.process.displayName contains IgnoreCase(' + bTerms + ') or src.process.name contains IgnoreCase(' + bTerms + ') or src.process.image.path contains IgnoreCase(' + bTerms + ') or tgt.file.path contains IgnoreCase(' + bTerms + '))\n'
+           + '| group FileEvents = count(), Temp_Lock_Count = count(tgt.file.extension in ("lck", "lock", "tmp", "dat", "db", "log")), Hosts = estimate_distinct(endpoint.name) by Brand_Signer = src.process.publisher, Binary = src.process.name, Target_Folder_File = tgt.file.path, Ext = tgt.file.extension\n'
+           + '| sort -FileEvents\n'
+           + '| limit 30'
+      },
+      {
+        title: '4. Brand Process Spawn Tree & Child Helper Detector',
+        badge: 'Maps to: Perf Focus - Extended',
+        badgeClass: 'ext',
+        desc: 'Checks if the brand spawns child processes (cmd.exe, powershell.exe, conhost.exe, or worker binaries) in a loop — tells you when Include Children (Extended) is required.',
+        sql: scopePrefix + 'event.type = "Process Creation" and (src.process.publisher contains IgnoreCase(' + bTerms + ') or tgt.process.publisher contains IgnoreCase(' + bTerms + ') or src.process.image.path contains IgnoreCase(' + bTerms + ') or tgt.process.image.path contains IgnoreCase(' + bTerms + '))\n'
+           + '| group Spawns = count(), Hosts = estimate_distinct(endpoint.name) by Parent_Brand = src.process.publisher, Parent_Exe = src.process.name, Parent_Path = src.process.image.path, Child_Exe = tgt.process.name, Child_Path = tgt.process.image.path\n'
+           + '| sort -Spawns\n'
+           + '| limit 30'
+      },
+      {
+        title: '5. Brand Registry & Behavioral Indicator / Cross-Process Churn',
+        badge: 'Catches Silent Indicators',
+        badgeClass: 'ext',
+        desc: 'Detects heavy registry churn (like PrinterLogic) or silent DLL/injection behavioral indicators (like CefSharp or Electron apps) for the target brand.',
+        sql: scopePrefix + 'event.category in ("registry", "indicators", "cross_process") and (src.process.publisher contains IgnoreCase(' + bTerms + ') or src.process.displayName contains IgnoreCase(' + bTerms + ') or src.process.name contains IgnoreCase(' + bTerms + ') or src.process.image.path contains IgnoreCase(' + bTerms + '))\n'
+           + '| group Events = count(), Hosts = estimate_distinct(endpoint.name) by Category = event.category, Brand_Signer = src.process.publisher, Binary = src.process.name, Binary_Path = src.process.image.path, Indicator = indicator.name\n'
+           + '| sort -Events\n'
+           + '| limit 30'
+      }
+    ];
+
+    var container = document.getElementById('s1-cb-cards-container');
+    container.innerHTML = '';
+    queries.forEach(function(q) {
+      var card = document.createElement('div');
+      card.className = 's1-cb-card';
+      card.innerHTML = ''
+        + '<div>'
+        + '  <div class="s1-cb-card-hdr">'
+        + '    <div class="s1-cb-card-title">' + q.title + '</div>'
+        + '    <span class="s1-cb-badge ' + q.badgeClass + '">' + q.badge + '</span>'
+        + '  </div>'
+        + '  <div class="s1-cb-card-desc">' + q.desc + '</div>'
+        + '  <pre class="s1-cb-code"></pre>'
+        + '</div>'
+        + '<button type="button" class="s1-cb-copy-btn">Copy SDL Query</button>';
+      card.querySelector('pre').textContent = q.sql;
+      var btn = card.querySelector('button');
+      btn.addEventListener('click', function() {
+        navigator.clipboard.writeText(q.sql);
+        var old = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.style.background = '#10b981';
+        setTimeout(function(){ btn.textContent = old; btn.style.background = '#0284c7'; }, 1400);
+      });
+      container.appendChild(card);
+    });
+  }
+
+  function mountCookbookUpgrade() {
+    if (document.getElementById('s1-brand-cookbook-panel')) return;
+    var panel = buildBrandCookbookHTML();
+
+    // Find the exact built-in Query Cookbook drawer (containing "CUSTOM EVENT SEARCH QUERY BUILDER" / "Close Guide")
+    var closeBtn = null;
+    var buttons = document.querySelectorAll('button, a, span');
+    for (var i = 0; i < buttons.length; i++) {
+      if ((buttons[i].textContent || '').indexOf('Close Guide') !== -1) {
+        closeBtn = buttons[i];
+        break;
+      }
+    }
+
+    var guideDrawer = null;
+    if (closeBtn) {
+      var el = closeBtn.parentElement;
+      while (el && el !== document.body) {
+        if ((el.textContent || '').indexOf('Open Process Spawner Discovery') !== -1 || (el.textContent || '').indexOf('CUSTOM EVENT SEARCH QUERY BUILDER') !== -1) {
+          guideDrawer = el;
+          break;
+        }
+        el = el.parentElement;
+      }
+    }
+
+    if (guideDrawer) {
+      // Keep the header row with the "Close Guide x" button and any Exclusion Decision Matrix table at the bottom,
+      // and hide the old 4-card query builder elements so there is ONLY ONE unified cookbook inside the drawer!
+      Array.from(guideDrawer.children).forEach(function(child, idx) {
+        var txt = child.textContent || '';
+        var hasClose = txt.indexOf('Close Guide') !== -1;
+        var isMatrix = txt.indexOf('EXCLUSION DECISION MATRIX') !== -1 && idx > 0 && txt.indexOf('Host Filter:') === -1;
+        if (hasClose) {
+          // Keep the top bar with Close Guide button
+        } else if (!isMatrix) {
+          child.style.display = 'none';
+        }
+      });
+      if (guideDrawer.firstElementChild) {
+        guideDrawer.insertBefore(panel, guideDrawer.firstElementChild.nextSibling);
+      } else {
+        guideDrawer.appendChild(panel);
+      }
+    } else {
+      document.body.appendChild(panel);
+    }
+
+    document.getElementById('s1-cb-scope-type').addEventListener('change', updateBrandQueries);
+    document.getElementById('s1-cb-scope-val').addEventListener('input', updateBrandQueries);
+    document.getElementById('s1-cb-brand-val').addEventListener('input', updateBrandQueries);
+
+    var chips = panel.querySelectorAll('.s1-cb-chip');
+    for (var j = 0; j < chips.length; j++) {
+      chips[j].addEventListener('click', function() {
+        document.getElementById('s1-cb-scope-type').value = this.getAttribute('data-scope');
+        document.getElementById('s1-cb-scope-val').value  = this.getAttribute('data-sval');
+        document.getElementById('s1-cb-brand-val').value  = this.getAttribute('data-bval');
+        updateBrandQueries();
+      });
+    }
+    updateBrandQueries();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountCookbookUpgrade);
+  } else {
+    mountCookbookUpgrade();
+  }
+})();
+</script>
+<!-- END S1 PREFLIGHT v3.3 BRAND & PILOT GROUP COOKBOOK UPGRADE -->
+
+
+<!-- BEGIN S1 BRAND LOGO & PDF EXPORT UPGRADE -->
+<style>
+  .s1-brand-logo-wrap { display: inline-flex; align-items: center; gap: 10px; vertical-align: middle; }
+  .s1-5bar-svg { width: 28px; height: 32px; flex-shrink: 0; filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.55)); }
+  .s1-wordmark-white { font-weight: 800; font-size: 22px; color: #FFFFFF; letter-spacing: -0.4px; }
+  .s1-pdf-btn { background: #1e293b; border: 1px solid #8b5cf6; color: #ddd6fe; padding: 7px 13px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; margin-left: 8px; transition: all 0.15s ease; }
+  .s1-pdf-btn:hover { background: #6d28d9; color: #ffffff; }
+  @media print { body { background: #0f172a !important; color: #f8fafc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .s1-pdf-btn, input[type="file"] { display: none !important; } }
+</style>
+<script>
+(function() {
+  function applyS1VectorOption2() {
+    if (document.getElementById('s1-wordmark-badge')) return;
+    var titleEl = document.querySelector('h1, h2, .header-title');
+    if (!titleEl) {
+      var els = document.querySelectorAll('div, span');
+      for (var i = 0; i < els.length; i++) {
+        if ((els[i].textContent || '').indexOf('Pre-Flight Dashboard') !== -1) { titleEl = els[i]; break; }
+      }
+    }
+    if (titleEl) {
+      var fiveBarSvg = '<svg class="s1-5bar-svg" viewBox="0 0 40 46" xmlns="http://www.w3.org/2000/svg">'
+        + '<polygon points="17,2 23,2 23,32 17,36" fill="#A855F7"/>'
+        + '<polygon points="9,8 14,5 14,35 9,31" fill="#8B5CF6"/>'
+        + '<polygon points="31,8 26,5 26,35 31,31" fill="#8B5CF6"/>'
+        + '<polygon points="2,14 6,11 6,28 2,24" fill="#7C3AED"/>'
+        + '<polygon points="38,14 34,11 34,28 38,24" fill="#7C3AED"/>'
+        + '<polygon points="17,39 23,39 20,45" fill="#C084FC"/>'
+        + '</svg>';
+      titleEl.innerHTML = '<span class="s1-brand-logo-wrap">'
+        + fiveBarSvg
+        + '<span id="s1-wordmark-badge" class="s1-wordmark-white">SentinelOne<sup style="font-size:11px; color:#A855F7;">&reg;</sup></span>'
+        + '<span style="font-size:19px; font-weight:500; color:#CBD5E1; margin-left:4px;">| Audit-to-Protect Pre-Flight Dashboard (v3.8)</span>'
+        + '</span>';
+    }
+    var btns = document.querySelectorAll('button, a');
+    for (var j = 0; j < btns.length; j++) {
+      if ((btns[j].textContent || '').indexOf('Query Cookbook') !== -1 && btns[j].parentElement && !document.getElementById('s1-save-pdf-btn')) {
+        var pdfBtn = document.createElement('button');
+        pdfBtn.id = 's1-save-pdf-btn'; pdfBtn.type = 'button'; pdfBtn.className = 's1-pdf-btn';
+        pdfBtn.innerHTML = '&#128424; Save / Print PDF';
+        pdfBtn.addEventListener('click', function() { window.print(); });
+        btns[j].parentElement.appendChild(pdfBtn);
+        break;
+      }
+    }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', applyS1VectorOption2); } else { applyS1VectorOption2(); }
+})();
+</script>
+<!-- END S1 BRAND LOGO & PDF EXPORT UPGRADE -->
+</body>
+</html>
+
+
+
