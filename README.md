@@ -1,4 +1,4 @@
-$readmeContent = @'
+
 # 🛡️ SentinelOne Pre-Flight Check (`v2.8`)
 
 ![Version](https://img.shields.io/badge/Version-2.8-6b21a8?style=flat-square)
